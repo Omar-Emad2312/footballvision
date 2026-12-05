@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Football ML Video Analytics</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>⚽ Football Video Analytics</h1>
+    <div id="apiStatus" class="pill pill-wait" title="Backend status">API: checking…</div>
+  </header>
+
+  <main class="container">
+    <section class="card upload-card">
+      <div id="dropzone" class="dropzone" tabindex="0">
+        <p class="dz-title">Drag &amp; drop a match clip here</p>
+        <p class="dz-sub">or click to choose · .mp4 .mov .avi</p>
+        <input id="fileInput" type="file" accept=".mp4,.mov,.avi,video/mp4,video/quicktime,video/x-msvideo" hidden />
+      </div>
+
+      <div id="previewWrap" class="preview hidden">
+        <p class="label">Original clip <span id="fileMeta" class="muted"></span></p>
+        <video id="previewVideo" controls playsinline></video>
+      </div>
+
+      <div class="controls">
+        <label>Speed / quality
+          <select id="strideSelect">
+            <option value="1">Best accuracy (slowest)</option>
+            <option value="2" selected>Balanced (2× faster)</option>
+            <option value="3">Fast (3× faster)</option>
+          </select>
+        </label>
+        <button id="analyzeBtn" class="btn btn-primary" disabled>Analyze video</button>
+      </div>
+
+      <div id="banner" class="banner hidden" role="status">
+        <div class="spinner"></div>
+        <div>
+          <strong id="bannerTitle">Working…</strong>
+          <p id="bannerText" class="muted"></p>
+          <div class="bar"><div id="barFill"></div></div>
+        </div>
+      </div>
+      <div id="errorBox" class="error hidden" role="alert"></div>
+    </section>
+
+    <section id="results" class="results hidden">
+      <div class="card">
+        <p class="label">Analyzed video</p>
+        <video id="resultVideo" controls playsinline></video>
+        <button id="downloadBtn" class="btn btn-secondary">⬇ Download .mp4</button>
+      </div>
+
+      <div class="card">
+        <p class="label">Match detection breakdown</p>
+        <p class="muted small">Peak number visible in one frame · unique tracked IDs</p>
+        <div id="classCards" class="grid"></div>
+        <div class="grid grid-2 meta">
+          <div class="stat"><span class="stat-label">Processing FPS</span><span id="statFps" class="stat-value">–</span></div>
+          <div class="stat"><span class="stat-label">Frames processed</span><span id="statFrames" class="stat-value">–</span></div>
+          <div class="stat"><span class="stat-label">Resolution</span><span id="statRes" class="stat-value">–</span></div>
+          <div class="stat"><span class="stat-label">Processing time</span><span id="statTime" class="stat-value">–</span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer muted small">
+    Powered by YOLO · FastAPI · Azure Container Apps
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>

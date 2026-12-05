@@ -1,2 +1,5 @@
 *.mp4
 __pycache__/
+
+web_app/backend/.venv/
+web_app/backend/outputs/*.mp4

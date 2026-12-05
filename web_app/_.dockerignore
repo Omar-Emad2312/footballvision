@@ -1,0 +1,15 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.git/
+.github/
+.vscode/
+.idea/
+outputs/*
+!outputs/.gitkeep
+*.mp4
+*.mov
+*.avi
+Dockerfile
+.dockerignore
