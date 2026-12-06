@@ -3,3 +3,8 @@ __pycache__/
 
 web_app/backend/.venv/
 web_app/backend/outputs/*.mp4
+
+/web_app/backend/backup-before-marker-style/
+/web_app/backend/backup-before-team-controls/
+/web_app/frontend/backup-before-marker-style/
+/web_app/frontend/backup-before-team-controls/

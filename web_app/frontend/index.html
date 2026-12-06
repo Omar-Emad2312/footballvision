@@ -3,43 +3,96 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#111310" />
   <title>Football ML Video Analytics</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="topbar">
-    <h1>⚽ Football Video Analytics</h1>
-    <div id="apiStatus" class="pill pill-wait" title="Backend status">API: checking…</div>
+    <a class="brand" href="#top" aria-label="Football ML Video Analytics home">
+      <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
+        <rect x="3.5" y="5.5" width="21" height="17" rx="2" />
+        <path d="M14 6v16M14 10.5a3 3 0 1 0 0 6M3.5 10h3.2v8H3.5m21-8h-3.2v8h3.2" />
+        <circle cx="14" cy="14" r="1.2" />
+      </svg>
+      <span>Football ML Video Analytics</span>
+    </a>
+    <div class="topbar-right">
+      <span class="workspace-label">Match analysis</span>
+      <div id="apiStatus" class="status status-wait" title="Backend status"><span class="status-dot"></span><span class="status-text">Checking service</span></div>
+    </div>
   </header>
 
-  <main class="container">
-    <section class="card upload-card">
-      <div id="dropzone" class="dropzone" tabindex="0">
-        <p class="dz-title">Drag &amp; drop a match clip here</p>
-        <p class="dz-sub">or click to choose · .mp4 .mov .avi</p>
-        <input id="fileInput" type="file" accept=".mp4,.mov,.avi,video/mp4,video/quicktime,video/x-msvideo" hidden />
+  <main id="top" class="container">
+    <section class="intro" aria-labelledby="page-title">
+      <div class="intro-copy">
+        <p class="eyebrow"><span class="eyebrow-line"></span> Video workspace <span class="eyebrow-index">01</span></p>
+        <h1 id="page-title">Match footage,<br /><span>made measurable.</span></h1>
+        <p class="intro-text">Upload match footage to track players, officials and the ball.</p>
+      </div>
+      <div class="pitch-art" aria-hidden="true">
+        <svg viewBox="0 0 344 204" fill="none">
+          <rect x="1" y="1" width="342" height="202" rx="4" />
+          <path d="M172 1v202M1 50h46v104H1m342-104h-46v104h46M47 77h32v50H47m250-50h-32v50h32" />
+          <circle cx="172" cy="102" r="31" /><circle cx="172" cy="102" r="2" class="pitch-dot" />
+          <circle cx="66" cy="94" r="3" class="track-dot track-one" />
+          <circle cx="236" cy="68" r="3" class="track-dot track-two" />
+          <circle cx="267" cy="132" r="3" class="track-dot track-three" />
+          <path class="track-path" d="M66 94c42 18 73-34 112 8 20 21 29-24 58-34m-58 34c39 5 56 28 89 30" />
+        </svg>
+        <span class="pitch-caption">TRACKING FIELD / 105 × 68 M</span>
+      </div>
+    </section>
+
+    <section class="card upload-card" aria-label="Upload match footage">
+      <div class="section-heading">
+        <div>
+          <p class="section-kicker">New analysis</p>
+          <h2>Choose your footage</h2>
+        </div>
+        <span class="format-note">Video files · up to 2 GB</span>
+      </div>
+
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Choose a match clip or drop a video file here">
+        <span class="upload-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5" /></svg>
+        </span>
+        <p class="dz-title">Drop a match clip here</p>
+        <p class="dz-sub">or <span>browse a video file</span> on your device</p>
+        <input id="fileInput" type="file" accept="video/*" hidden />
       </div>
 
       <div id="previewWrap" class="preview hidden">
-        <p class="label">Original clip <span id="fileMeta" class="muted"></span></p>
+        <p class="label">Selected footage <span id="fileMeta" class="muted"></span></p>
         <video id="previewVideo" controls playsinline></video>
       </div>
 
       <div class="controls">
-        <label>Speed / quality
+        <label for="strideSelect">Processing detail
           <select id="strideSelect">
-            <option value="1">Best accuracy (slowest)</option>
-            <option value="2" selected>Balanced (2× faster)</option>
-            <option value="3">Fast (3× faster)</option>
+            <option value="1">High · most detail</option>
+            <option value="2" selected>Balanced · recommended</option>
+            <option value="3">Quick · fewer frames</option>
           </select>
         </label>
-        <button id="analyzeBtn" class="btn btn-primary" disabled>Analyze video</button>
+        <button id="analyzeBtn" class="btn btn-primary" disabled>Analyze footage <span aria-hidden="true">→</span></button>
+      </div>
+
+      <div class="team-settings">
+        <div class="team-settings-copy">
+          <p class="section-kicker">Tracking colors</p>
+          <p class="team-note">Team 1 is the lower-hue kit; colors apply on the next analysis</p>
+        </div>
+        <div class="team-swatches">
+          <label class="team-choice" for="team1Color"><span>Team 1</span><input id="team1Color" type="color" value="#d7665c" aria-label="Team 1 overlay color" /></label>
+          <label class="team-choice" for="team2Color"><span>Team 2</span><input id="team2Color" type="color" value="#9a80d9" aria-label="Team 2 overlay color" /></label>
+        </div>
       </div>
 
       <div id="banner" class="banner hidden" role="status">
-        <div class="spinner"></div>
-        <div>
-          <strong id="bannerTitle">Working…</strong>
+        <div class="spinner" aria-hidden="true"></div>
+        <div class="banner-content">
+          <div class="banner-heading"><strong id="bannerTitle">Working</strong><span id="progressLabel" class="progress-label"></span></div>
           <p id="bannerText" class="muted"></p>
           <div class="bar"><div id="barFill"></div></div>
         </div>
@@ -47,30 +100,41 @@
       <div id="errorBox" class="error hidden" role="alert"></div>
     </section>
 
-    <section id="results" class="results hidden">
-      <div class="card">
-        <p class="label">Analyzed video</p>
+    <section id="results" class="results hidden" aria-label="Analysis results">
+      <div class="card result-video-card">
+        <div class="section-heading result-heading">
+          <div><p class="section-kicker">Processed clip</p><h2>Annotated footage</h2></div>
+          <button id="downloadBtn" class="btn btn-secondary"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3v9m0 0 3-3m-3 3L7 9m-3 5v2a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2" /></svg> Download MP4</button>
+        </div>
         <video id="resultVideo" controls playsinline></video>
-        <button id="downloadBtn" class="btn btn-secondary">⬇ Download .mp4</button>
       </div>
 
-      <div class="card">
-        <p class="label">Match detection breakdown</p>
-        <p class="muted small">Peak number visible in one frame · unique tracked IDs</p>
+      <div class="card breakdown-card">
+        <div class="section-heading breakdown-heading"><div><p class="section-kicker">What we found</p><h2>Detection summary</h2></div></div>
+        <p class="muted small breakdown-note">Peak visible count and unique tracked IDs</p>
         <div id="classCards" class="grid"></div>
-        <div class="grid grid-2 meta">
-          <div class="stat"><span class="stat-label">Processing FPS</span><span id="statFps" class="stat-value">–</span></div>
-          <div class="stat"><span class="stat-label">Frames processed</span><span id="statFrames" class="stat-value">–</span></div>
-          <div class="stat"><span class="stat-label">Resolution</span><span id="statRes" class="stat-value">–</span></div>
-          <div class="stat"><span class="stat-label">Processing time</span><span id="statTime" class="stat-value">–</span></div>
+        <section class="possession-card" aria-labelledby="possessionTitle">
+          <div class="possession-heading"><div><p class="section-kicker">Ball control</p><h3 id="possessionTitle">Estimated possession</h3></div><span class="estimate-tag">Estimate</span></div>
+          <div class="possession-values">
+            <div><span class="team-dot team1-dot"></span><span>Team 1</span><strong id="team1Possession">—</strong></div>
+            <div><span class="team-dot team2-dot"></span><span>Team 2</span><strong id="team2Possession">—</strong></div>
+          </div>
+          <div class="possession-bar" aria-label="Estimated possession split"><span id="team1PossessionBar"></span><span id="team2PossessionBar"></span></div>
+          <p id="possessionNote" class="possession-note">Estimated from detected ball and tracked player positions</p>
+        </section>
+        <div class="meta-heading">Processing details</div>
+        <div class="meta">
+          <div class="stat"><span class="stat-label">Processing speed</span><span id="statFps" class="stat-value">–</span></div>
+          <div class="stat"><span class="stat-label">Frames analyzed</span><span id="statFrames" class="stat-value">–</span></div>
+          <div class="stat"><span class="stat-label">Video resolution</span><span id="statRes" class="stat-value">–</span></div>
+          <div class="stat"><span class="stat-label">Elapsed time</span><span id="statTime" class="stat-value">–</span></div>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="footer muted small">
-    Powered by YOLO · FastAPI · Azure Container Apps
-  </footer>
+  <footer class="footer"><span>Football ML Video Analytics</span><span>YOLO · FastAPI</span></footer>
+  <!-- UI direction adapted from unslop by Damir Sokolovsky, CC BY 4.0: https://github.com/heydamir/unslop -->
   <script src="app.js"></script>
 </body>
 </html>
