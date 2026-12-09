@@ -10,12 +10,12 @@ if not exist ".venv\Scripts\python.exe" (
 )
 
 :: A previous setup may have left an empty or incomplete .venv behind
-.venv\Scripts\python.exe -c "import fastapi, uvicorn, ultralytics, cv2, torch, torchvision, multipart, imageio_ffmpeg, lap" >nul 2>&1
+.venv\Scripts\python.exe -c "import fastapi, uvicorn, ultralytics, cv2, torch, torchvision, multipart, imageio_ffmpeg, lap, supervision, sklearn, pandas; assert hasattr(supervision, 'ByteTrack')" >nul 2>&1
 if errorlevel 1 (
     echo Installing backend dependencies. This can take several minutes on first run...
     .venv\Scripts\python.exe -m pip install --upgrade pip
     if errorlevel 1 goto setup_failed
-    .venv\Scripts\python.exe -m pip install -r requirements.txt imageio-ffmpeg lap
+    .venv\Scripts\python.exe -m pip install -r requirements.txt
     if errorlevel 1 goto setup_failed
 )
 

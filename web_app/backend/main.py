@@ -142,12 +142,19 @@ def predict_image(
     conf: float = Form(det.DEFAULT_CONF),
 ):
     detector = get_detector()
-    data = file.file.read()
+    data = file.file.read(MAX_UPLOAD_MB * 1024 * 1024 + 1)
+    if len(data) > MAX_UPLOAD_MB * 1024 * 1024:
+        raise HTTPException(413, f"File too large (max {MAX_UPLOAD_MB} MB).")
     img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
     if img is None:
         raise HTTPException(400, "Could not decode the image.")
     cleanup_outputs()
 
     out_name = f"{uuid.uuid4().hex}.jpg"
-    result = detector.process_image(img, str(OUTPUT_DIR / out_name), imgsz=imgsz, conf=conf)
+    try:
+        result = detector.process_image(img, str(OUTPUT_DIR / out_name), imgsz=imgsz, conf=conf)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except RuntimeError as e:
+        raise HTTPException(500, str(e))
     return {"image_url": f"/outputs/{out_name}", **result}

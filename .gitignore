@@ -1,10 +1,35 @@
-*.mp4
+# Python & environments
 __pycache__/
-
+*.py[cod]
+*$py.class
+.venv/
+venv/
 web_app/backend/.venv/
-web_app/backend/outputs/*.mp4
 
-/web_app/backend/backup-before-marker-style/
-/web_app/backend/backup-before-team-controls/
-/web_app/frontend/backup-before-marker-style/
-/web_app/frontend/backup-before-team-controls/
+# Videos, outputs & generated data
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.pkl
+*.csv
+input_videos/
+output_videos/
+web_app/backend/outputs/*
+!web_app/backend/outputs/.gitkeep
+
+# Dataset, training runs & track stubs (kept locally, not pushed)
+football-players-detection-1/
+runs/
+stubs/
+
+# Unused / backup / draft files (kept locally, not pushed)
+9C11D39F-52AC-4CE3-BCE0-E76D664C6E24.png
+web_app/backup-before-*/
+web_app/backend/backup-before-*/
+web_app/frontend/backup-before-*/
+web_app/backend/reid.py
+web_app/README-root-draft.md
+web_app/docker.yml
+web_app/pages.yml
+web_app/_.dockerignore

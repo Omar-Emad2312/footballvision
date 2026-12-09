@@ -145,7 +145,28 @@ select { min-width: 238px; min-height: 42px; padding: 0 36px 0 12px; border: 1px
 .possession-bar span { min-width: 0; transition: width 220ms var(--ease); }
 #team1PossessionBar { background: var(--team1, #d7665c); }
 #team2PossessionBar { background: var(--team2, #9a80d9); }
+.passes-card { margin-top: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: #151713; }
+#team1PassesBar { background: var(--team1, #d7665c); }
+#team2PassesBar { background: var(--team2, #9a80d9); }
 .possession-note { margin: 10px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.heatmaps-card { margin-top: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: #151713; }
+.heatmap-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.heatmap-range { color: var(--secondary); font-family: ui-monospace, "Cascadia Code", monospace; font-size: 10px; font-variant-numeric: tabular-nums; }
+.heatmap-window-control { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 10px; }
+.heatmap-window-control select { min-height: 29px; padding: 0 22px 0 8px; border-radius: 6px; font-size: 10px; }
+.heatmap-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 13px; }
+.heatmap-figure { min-width: 0; margin: 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: #10120f; }
+.heatmap-figure figcaption { display: flex; align-items: center; gap: 6px; margin-bottom: 7px; color: var(--secondary); font-size: 11px; }
+.heatmap-figure figcaption small { min-width: 0; margin-left: auto; color: var(--muted); font-size: 9px; text-align: right; }
+.heatmap-figure .team-dot { flex: none; }
+.heatmap-figure canvas { display: block; width: 100%; height: auto; border: 1px solid rgba(255, 255, 255, .06); border-radius: 4px; background: #1b221b; }
+.heatmap-legend { display: flex; align-items: center; justify-content: flex-end; gap: 7px; margin-top: 10px; color: var(--muted); font-size: 9px; }
+.heatmap-legend i { display: block; width: 88px; height: 6px; border-radius: 999px; background: linear-gradient(90deg, #254f66 0%, #2c9a7d 25%, #cdc63f 50%, #f1812a 75%, #dd3036 100%); }
+.tactics-card { margin-top: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: #151713; }
+.tactical-grid { display: grid; grid-template-columns: minmax(80px, 1.2fr) repeat(3, minmax(48px, 1fr)); align-items: center; gap: 10px 8px; margin-top: 16px; }
+.tactical-grid > span:not(.tactical-team), .tactical-grid > strong { color: var(--secondary); text-align: center; font-size: 11px; font-weight: 500; }
+.tactical-team { display: flex; align-items: center; gap: 7px; color: var(--secondary); font-size: 11px; }
+.tactical-grid > strong { color: var(--text); font-variant-numeric: tabular-nums; font-size: 13px; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .stat { min-width: 0; display: grid; align-content: start; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); }
 .stat-label { color: var(--secondary); font-size: 11px; }

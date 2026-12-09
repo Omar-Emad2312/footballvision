@@ -70,8 +70,8 @@
       <div class="controls">
         <label for="strideSelect">Processing detail
           <select id="strideSelect">
-            <option value="1">High · most detail</option>
-            <option value="2" selected>Balanced · recommended</option>
+            <option value="1" selected>High · full frame rate</option>
+            <option value="2">Balanced · half frame rate</option>
             <option value="3">Quick · fewer frames</option>
           </select>
         </label>
@@ -81,7 +81,7 @@
       <div class="team-settings">
         <div class="team-settings-copy">
           <p class="section-kicker">Tracking colors</p>
-          <p class="team-note">Team 1 is the lower-hue kit; colors apply on the next analysis</p>
+          <p class="team-note">Teams are grouped by kit color; these swatches set their overlay colors</p>
         </div>
         <div class="team-swatches">
           <label class="team-choice" for="team1Color"><span>Team 1</span><input id="team1Color" type="color" value="#d7665c" aria-label="Team 1 overlay color" /></label>
@@ -113,6 +113,34 @@
         <div class="section-heading breakdown-heading"><div><p class="section-kicker">What we found</p><h2>Detection summary</h2></div></div>
         <p class="muted small breakdown-note">Peak visible count and unique tracked IDs</p>
         <div id="classCards" class="grid"></div>
+        <section id="heatmapsPanel" class="heatmaps-card hidden" aria-labelledby="heatmapsTitle">
+          <div class="possession-heading">
+            <div><p class="section-kicker">Playback-synced</p><h3 id="heatmapsTitle">Player activity</h3></div>
+          <span class="estimate-tag">Player tracking · image space</span>
+          </div>
+          <div class="heatmap-tools">
+            <span id="heatmapRange" class="heatmap-range">Waiting for video playback</span>
+            <label class="heatmap-window-control" for="heatmapWindow">Window
+              <select id="heatmapWindow" aria-label="Heatmap time window">
+                <option value="15">15 sec</option>
+                <option value="30" selected>30 sec</option>
+                <option value="60">60 sec</option>
+              </select>
+            </label>
+          </div>
+          <div class="heatmap-grid">
+            <figure class="heatmap-figure">
+              <figcaption><i class="team-dot team1-dot"></i><span>Team 1</span><small id="team1HeatmapCount"></small></figcaption>
+              <canvas id="team1Heatmap" width="480" height="270" role="img" aria-label="Team 1 player activity during the selected time window"></canvas>
+            </figure>
+            <figure class="heatmap-figure">
+              <figcaption><i class="team-dot team2-dot"></i><span>Team 2</span><small id="team2HeatmapCount"></small></figcaption>
+              <canvas id="team2Heatmap" width="480" height="270" role="img" aria-label="Team 2 player activity during the selected time window"></canvas>
+            </figure>
+          </div>
+          <div class="heatmap-legend" aria-label="Heat intensity scale"><span>Fewer observations</span><i aria-hidden="true"></i><span>More observations</span></div>
+          <p id="heatmapsNote" class="possession-note">Source: optical player tracking. One tracked position per player per second estimates time present, including off-ball movement. Touch maps need pass/touch event data; ball-territory maps need ball coordinates. These maps use screen coordinates, not a calibrated pitch, so camera pans or zooms can shift the pattern.</p>
+        </section>
         <section class="possession-card" aria-labelledby="possessionTitle">
           <div class="possession-heading"><div><p class="section-kicker">Ball control</p><h3 id="possessionTitle">Estimated possession</h3></div><span class="estimate-tag">Estimate</span></div>
           <div class="possession-values">
@@ -121,6 +149,29 @@
           </div>
           <div class="possession-bar" aria-label="Estimated possession split"><span id="team1PossessionBar"></span><span id="team2PossessionBar"></span></div>
           <p id="possessionNote" class="possession-note">Estimated from detected ball and tracked player positions</p>
+        </section>
+        <section class="passes-card" aria-labelledby="passesTitle">
+          <div class="possession-heading"><div><p class="section-kicker">Ball distribution</p><h3 id="passesTitle">Team passes</h3></div><span class="estimate-tag">Estimate</span></div>
+          <div class="possession-values">
+            <div><span class="team-dot team1-dot"></span><span>Team 1</span><strong id="team1Passes">—</strong></div>
+            <div><span class="team-dot team2-dot"></span><span>Team 2</span><strong id="team2Passes">—</strong></div>
+          </div>
+          <div class="possession-bar" aria-label="Team passes split"><span id="team1PassesBar"></span><span id="team2PassesBar"></span></div>
+          <p id="passesNote" class="possession-note">Estimated from ball-to-player control transfers between teammates</p>
+        </section>
+        <section class="tactics-card" aria-labelledby="tacticsTitle">
+          <div class="possession-heading">
+            <div><p class="section-kicker">Team shape</p><h3 id="tacticsTitle">Positions by pitch third</h3></div>
+            <span class="estimate-tag">Image-space estimate</span>
+          </div>
+          <div class="tactical-grid">
+            <span class="tactical-axis"></span><span>Defense</span><span>Midfield</span><span>Forward</span>
+            <span class="tactical-team"><i class="team-dot team1-dot"></i>Team 1</span>
+            <strong id="team1Defense">—</strong><strong id="team1Midfield">—</strong><strong id="team1Forward">—</strong>
+            <span class="tactical-team"><i class="team-dot team2-dot"></i>Team 2</span>
+            <strong id="team2Defense">—</strong><strong id="team2Midfield">—</strong><strong id="team2Forward">—</strong>
+          </div>
+          <p id="tacticsNote" class="possession-note">Estimated from tracked player positions and team direction.</p>
         </section>
         <div class="meta-heading">Processing details</div>
         <div class="meta">

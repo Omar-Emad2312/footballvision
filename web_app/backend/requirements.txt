@@ -8,3 +8,8 @@ numpy
 fastapi>=0.110
 uvicorn[standard]>=0.29
 python-multipart>=0.0.9
+supervision>=0.22.0,<0.31
+lap
+scikit-learn
+pandas
+imageio-ffmpeg
