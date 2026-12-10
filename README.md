@@ -200,7 +200,6 @@ For the next evaluation round, report a held-out match set with player/ball prec
 | 21049054 | Omar Emad Hamdy Mohamed |
 | 21011347 | Amr Ashraf Hussein Ahmed |
 | 21034903 | Youssef Hany Barakat Malek |
-| 21043652 | Hisham Mohamed El-Morsy Khalil |
 
 **Instructor:** Abdelrahman el Mashtoly
 
