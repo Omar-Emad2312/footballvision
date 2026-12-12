@@ -1,12 +1,11 @@
 import os
 import sys
 import subprocess
-from collections import Counter, deque
 from pathlib import Path
 import cv2
 import numpy as np
 import pandas as pd
-from tracker import Tracker
+from tracker import Tracker, clean_ball_tracks
 from team_assigner import TeamAssigner
 
 # ----------------------------- CONFIG -----------------------------
@@ -15,24 +14,21 @@ YOUTUBE_URL = "https://www.youtube.com/watch?v=TSIV7SW8nq8"
 CLIP_START = "55:40"
 CLIP_END = "56:10"
 
-MODEL_PATH = str(ROOT_DIR / "runs/detect/football_detector_v2-3/weights/best.pt")
+_DEFAULT_WEIGHTS = ROOT_DIR / "runs/detect/football_detector_v2-3/weights/best.pt"
+_WEBAPP_WEIGHTS = ROOT_DIR / "web_app/backend/weights/best.pt"
+MODEL_PATH = str(_DEFAULT_WEIGHTS if _DEFAULT_WEIGHTS.exists() else _WEBAPP_WEIGHTS)
 VIDEO_PATH = str(ROOT_DIR / "input_videos/clip.mp4")       # same clip every run (downloaded once)
 STUB_PATH = str(ROOT_DIR / "stubs/track_stubs.pkl")        # delete this file if you change the clip
 OUTPUT_PATH = str(ROOT_DIR / "output_videos/output.avi")
 
-# Possession settings
-MIN_DIST = 50          # px: minimum distance from ball to a player's feet to count as "close"
-DIST_RATIO = 0.5       # or half of the player's height, whichever is bigger
-SWITCH_FRAMES = 8      # the other team must be closest for this many frames to take possession
-HOLD_FRAMES = 10       # keep possession for this many frames when the ball is not close to anyone
-BALL_HOLD = 5          # reuse the last seen ball position for this many frames if the ball is missed
-
-# Tactical lines settings (x position in the image)
-TEAM_DIRECTIONS = {1: "right", 2: "left"}   # change if the teams attack the other way
-DEFENSE_END = 0.35
-MIDFIELD_END = 0.70
-LINE_SMOOTH = 15
-LINE_COLORS = {"DEF": (255, 100, 0), "MID": (0, 220, 255), "FWD": (0, 80, 255)}  # BGR
+# Possession & pass settings (in seconds so any FPS behaves identically)
+INITIAL_CONTROL_SECONDS = 0.12
+SWITCH_CONTROL_SECONDS = 0.32
+LOOSE_HOLD_SECONDS = 0.45
+PASS_CONFIRM_SECONDS = 0.08
+PASS_MAX_GAP_SECONDS = 4.0
+PASS_COOLDOWN_SECONDS = 0.40
+MAX_CONTACT_SCORE = 1.55
 # ------------------------------------------------------------------
 
 
@@ -51,7 +47,7 @@ def read_video(path):
     cap = cv2.VideoCapture(path)
     if not cap.isOpened():
         raise FileNotFoundError(f"Could not open video: {path}")
-    fps = cap.get(cv2.CAP_PROP_FPS) or 24
+    fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
     frames = []
     while True:
         ret, frame = cap.read()
@@ -75,43 +71,63 @@ def save_video(frames, path, fps):
     out.release()
 
 
-def compute_possession(tracks, raw_ball, fps):
-    """
-    Returns a list with the team (1, 2 or None) in possession for every frame.
-    - the ball must be close to a player's feet
-    - possession only switches after SWITCH_FRAMES in a row
-    - a loose ball keeps the last possession for HOLD_FRAMES, then becomes None
-    """
+def _contact_score(ball_center, ball_box, player):
+    x1, y1, x2, y2 = map(float, player["bbox"])
+    width, height = max(x2 - x1, 1.0), max(y2 - y1, 1.0)
+    fx, fy = player.get("position", ((x1 + x2) * 0.5, y1 + 0.92 * height))
+    bx1, by1, bx2, by2 = map(float, ball_box)
+    bw, bh = max(0.0, bx2 - bx1), max(0.0, by2 - by1)
+    rx = max(12.0, width * 0.65, height * 0.10) + bw * 0.5
+    ry = max(10.0, height * 0.18) + bh * 0.5
+    return float(np.hypot((ball_center[0] - float(fx)) / rx, (ball_center[1] - float(fy)) / ry))
+
+
+def compute_possession(tracks, ball_frames, fps, scene_cuts=None):
+    """Return the team (1, 2 or None) in possession for every frame."""
+    fps = float(fps) if fps and fps > 0 else 25.0
+    initial_n = max(1, int(round(INITIAL_CONTROL_SECONDS * fps)))
+    switch_n = max(1, int(round(SWITCH_CONTROL_SECONDS * fps)))
+    hold_n = max(1, int(round(LOOSE_HOLD_SECONDS * fps)))
+    cuts = set(scene_cuts or ())
+
     assignments = []
     current = None
     cand, cand_count = None, 0
     since_close = 10 ** 6
-    last_ball, ball_age = None, 10 ** 6
 
     for i, players in enumerate(tracks["players"]):
-        ball = raw_ball[i].get(1)
-        if ball is not None:
-            x1, y1, x2, y2 = ball["bbox"]
-            last_ball = ((x1 + x2) / 2, (y1 + y2) / 2)
-            ball_age = 0
-        else:
-            ball_age += 1
-        ball_c = last_ball if ball_age <= BALL_HOLD else None
+        if i in cuts:
+            current = None
+            cand, cand_count = None, 0
+            since_close = 10 ** 6
 
-        team = None
-        if ball_c is not None and players:
-            best_d, best_p = None, None
+        ball = ball_frames[i].get(1)
+        if ball is None:
+            since_close += 1
+            cand, cand_count = None, 0
+            assignments.append(current if current is not None and since_close <= hold_n else None)
+            continue
+
+        x1, y1, x2, y2 = map(float, ball["bbox"])
+        ball_c = ((x1 + x2) * 0.5, (y1 + y2) * 0.5)
+        scored = []
+        if players:
             for p in players.values():
-                if p.get("team") is None:
+                if p.get("team") not in (1, 2):
                     continue
-                fx, fy = p["position"]
-                d = float(np.hypot(ball_c[0] - fx, ball_c[1] - fy))
-                if best_d is None or d < best_d:
-                    best_d, best_p = d, p
-            if best_p is not None:
-                bbox_h = best_p["bbox"][3] - best_p["bbox"][1]
-                if best_d <= max(MIN_DIST, DIST_RATIO * bbox_h):
-                    team = int(best_p["team"])
+                scored.append((_contact_score(ball_c, ball["bbox"], p), int(p["team"])))
+
+        scored.sort(key=lambda item: item[0])
+        team = None
+        if scored and scored[0][0] <= MAX_CONTACT_SCORE:
+            best_score, best_team = scored[0]
+            contested = any(
+                score - best_score <= max(0.22, best_score * 0.18)
+                for score, t in scored[1:]
+                if t != best_team and score <= MAX_CONTACT_SCORE
+            )
+            if not contested:
+                team = best_team
 
         if team is None:
             since_close += 1
@@ -125,21 +141,24 @@ def compute_possession(tracks, raw_ball, fps):
                     cand_count += 1
                 else:
                     cand, cand_count = team, 1
-                needed = 3 if current is None else SWITCH_FRAMES
+                needed = initial_n if current is None else switch_n
                 if cand_count >= needed:
                     current = team
                     cand, cand_count = None, 0
 
-        if current is not None and since_close <= HOLD_FRAMES:
-            assignments.append(current)
-        else:
-            assignments.append(None)
+        assignments.append(current if current is not None and since_close <= hold_n else None)
 
     return assignments
 
 
-def compute_passes(tracks, raw_ball, fps):
+def compute_passes(tracks, ball_frames, fps, scene_cuts=None):
     """Count same-team passes between distinct tracked players."""
+    fps = float(fps) if fps and fps > 0 else 25.0
+    confirm_n = max(2, int(round(PASS_CONFIRM_SECONDS * fps)))
+    max_gap_frames = max(2, int(np.ceil(PASS_MAX_GAP_SECONDS * fps)))
+    cooldown_frames = max(2, int(np.ceil(PASS_COOLDOWN_SECONDS * fps)))
+    cuts = set(scene_cuts or ())
+
     pass_counts = {1: 0, 2: 0}
     last_pid = None
     last_team = None
@@ -147,67 +166,101 @@ def compute_passes(tracks, raw_ball, fps):
     last_control_frame = None
     cand_pid = None
     cand_count = 0
+    cand_misses = 0
+    cand_first_pos = None
+    cand_first_frame = None
     last_pass_frame = -(10 ** 6)
-    max_gap_frames = max(1, int(round(4.0 * fps)))
-    cooldown_frames = max(2, int(round(0.35 * fps)))
+
+    def reset_cand():
+        nonlocal cand_pid, cand_count, cand_misses, cand_first_pos, cand_first_frame
+        cand_pid = None
+        cand_count = 0
+        cand_misses = 0
+        cand_first_pos = None
+        cand_first_frame = None
 
     for i, players in enumerate(tracks["players"]):
-        ball = raw_ball[i].get(1)
+        if i in cuts:
+            last_pid = None
+            last_team = None
+            last_ball_pos = None
+            last_control_frame = None
+            reset_cand()
+
+        ball = ball_frames[i].get(1)
         if ball is None:
-            cand_pid, cand_count = None, 0
+            if cand_pid is not None:
+                cand_misses += 1
+                if cand_misses > 1:
+                    reset_cand()
             continue
 
-        bx1, by1, bx2, by2 = ball["bbox"]
-        ball_c = ((bx1 + bx2) / 2.0, (by1 + by2) / 2.0)
+        bx1, by1, bx2, by2 = map(float, ball["bbox"])
+        ball_c = ((bx1 + bx2) * 0.5, (by1 + by2) * 0.5)
 
-        best_d, second_d, best_pid, best_p = None, None, None, None
+        scored = []
         for pid, p in players.items():
             if p.get("team") not in (1, 2):
                 continue
-            fx, fy = p["position"]
-            d = float(np.hypot(ball_c[0] - fx, ball_c[1] - fy))
-            if best_d is None or d < best_d:
-                second_d = best_d
-                best_d, best_pid, best_p = d, pid, p
-            elif second_d is None or d < second_d:
-                second_d = d
+            scored.append((_contact_score(ball_c, ball["bbox"], p), int(p["team"]), pid, p))
 
-        if best_p is None:
-            cand_pid, cand_count = None, 0
+        scored.sort(key=lambda item: item[0])
+        if not scored or scored[0][0] > MAX_CONTACT_SCORE:
+            if cand_pid is not None:
+                cand_misses += 1
+                if cand_misses > 1:
+                    reset_cand()
             continue
 
-        bbox_w = best_p["bbox"][2] - best_p["bbox"][0]
-        bbox_h = best_p["bbox"][3] - best_p["bbox"][1]
-        if best_d > max(MIN_DIST, DIST_RATIO * bbox_h):
-            cand_pid, cand_count = None, 0
-            continue
-        if second_d is not None and (second_d - best_d) < 8.0:
-            cand_pid, cand_count = None, 0
+        best_score, best_team, best_pid, best_p = scored[0]
+        contested = any(
+            score - best_score <= max(0.22, best_score * 0.18)
+            for score, t, _, _ in scored[1:]
+            if t != best_team and score <= MAX_CONTACT_SCORE
+        )
+        ambiguous = any(
+            score - best_score <= 0.12
+            for score, t, pid, _ in scored[1:]
+            if t == best_team and pid != best_pid and score <= MAX_CONTACT_SCORE
+        )
+        if contested or ambiguous:
+            reset_cand()
             continue
 
-        best_team = int(best_p["team"])
         if best_pid == last_pid:
-            cand_pid, cand_count = None, 0
+            last_team = best_team
             last_ball_pos = ball_c
             last_control_frame = i
+            reset_cand()
             continue
 
         if best_pid == cand_pid:
             cand_count += 1
+            cand_misses = 0
         else:
-            cand_pid, cand_count = best_pid, 1
+            cand_pid = best_pid
+            cand_count = 1
+            cand_misses = 0
+            cand_first_pos = ball_c
+            cand_first_frame = i
 
-        if cand_count >= 2:
+        if cand_count >= confirm_n:
             if (
                 last_pid is not None
                 and last_team == best_team
                 and last_control_frame is not None
-                and (i - last_control_frame) <= max_gap_frames
-                and (i - last_pass_frame) >= cooldown_frames
+                and cand_first_frame is not None
+                and (cand_first_frame - last_control_frame) <= max_gap_frames
+                and (cand_first_frame - last_pass_frame) >= cooldown_frames
             ):
+                bbox_w = max(1.0, float(best_p["bbox"][2]) - float(best_p["bbox"][0]))
+                min_ball_move = max(24.0, 0.85 * bbox_w)
                 ball_moved = (
-                    float(np.hypot(ball_c[0] - last_ball_pos[0], ball_c[1] - last_ball_pos[1]))
-                    if last_ball_pos is not None else 0.0
+                    float(np.hypot(
+                        cand_first_pos[0] - last_ball_pos[0],
+                        cand_first_pos[1] - last_ball_pos[1],
+                    ))
+                    if last_ball_pos is not None and cand_first_pos is not None else 0.0
                 )
                 prev_p = players.get(last_pid)
                 distinct_players = (
@@ -215,72 +268,20 @@ def compute_passes(tracks, raw_ball, fps):
                     and float(np.hypot(
                         prev_p["position"][0] - best_p["position"][0],
                         prev_p["position"][1] - best_p["position"][1],
-                    )) >= max(25.0, 0.8 * bbox_w)
+                    )) >= max(28.0, 1.0 * bbox_w)
+                    and ball_moved >= max(14.0, 0.45 * bbox_w)
                 )
-                if ball_moved >= max(25.0, 0.8 * bbox_w) or distinct_players:
+                if ball_moved >= min_ball_move or distinct_players:
                     pass_counts[best_team] += 1
-                    last_pass_frame = i
+                    last_pass_frame = cand_first_frame
 
             last_pid = best_pid
             last_team = best_team
             last_ball_pos = ball_c
             last_control_frame = i
-            cand_pid, cand_count = None, 0
+            reset_cand()
 
     return pass_counts
-
-
-def classify_line(bbox, team_id, frame_width):
-    direction = TEAM_DIRECTIONS.get(team_id)
-    if direction is None:
-        return "?"
-    cx = (bbox[0] + bbox[2]) / 2.0
-    nx = float(np.clip(cx / frame_width, 0, 1))
-    progress = nx if direction == "right" else 1 - nx
-    if progress < DEFENSE_END:
-        return "DEF"
-    if progress < MIDFIELD_END:
-        return "MID"
-    return "FWD"
-
-
-def add_tactical_lines(tracks, frame_width):
-    history = {}
-    for players in tracks["players"]:
-        for pid, p in players.items():
-            raw = classify_line(p["bbox"], p.get("team"), frame_width)
-            hist = history.setdefault(pid, deque(maxlen=LINE_SMOOTH))
-            hist.append(raw)
-            p["line"] = Counter(hist).most_common(1)[0][0]
-
-
-def draw_tactical_lines(frame, players):
-    """Connect the feet of players in the same team and line (DEF / MID / FWD)."""
-    groups = {}
-    for p in players.values():
-        team = p.get("team")
-        line = p.get("line")
-        if team is None or line not in LINE_COLORS:
-            continue
-        x1, y1, x2, y2 = p["bbox"]
-        groups.setdefault((int(team), line), []).append((int((x1 + x2) / 2), int(y2)))
-
-    for (team, line), pts in groups.items():
-        color = LINE_COLORS[line]
-        pts = sorted(pts, key=lambda q: q[0])
-        if len(pts) >= 2:
-            poly = np.array(pts, dtype=np.int32).reshape((-1, 1, 2))
-            cv2.polylines(frame, [poly], False, color, 3, cv2.LINE_AA)
-        else:
-            cv2.circle(frame, pts[0], 7, color, 2)
-
-    # Legend
-    y = 80
-    for name, color in LINE_COLORS.items():
-        cv2.line(frame, (20, y - 5), (55, y - 5), color, 4)
-        cv2.putText(frame, name, (65, y), cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2, cv2.LINE_AA)
-        y += 28
-    return frame
 
 
 def draw_scoreboard(frame, name1, name2, c1, c2, pct1, pct2, active, loose_seconds):
@@ -326,34 +327,71 @@ def main():
     if not os.path.exists(VIDEO_PATH):
         download_clip(VIDEO_PATH)
     frames, fps = read_video(VIDEO_PATH)
-    frame_h, frame_w = frames[0].shape[:2]
     print("frames:", len(frames), "fps:", fps)
 
     tracker = Tracker(MODEL_PATH)
-    tracks = tracker.get_object_tracks(frames, read_from_stub=True, stub_path=STUB_PATH)
+    tracks = tracker.get_object_tracks(frames, read_from_stub=True, stub_path=STUB_PATH, frame_rate=fps)
+    scene_cuts = set(tracks.get("scene_cuts", []))
 
-    # Goalkeepers are treated as normal players (goalkeeper feature removed)
-    for i in range(len(tracks["players"])):
-        tracks["players"][i].update(tracks["goalkeepers"][i])
-        tracks["goalkeepers"][i] = {}
+    # Goalkeepers are merged into players; exclude GK-hinted tracks from outfield GMM fit
+    # and assign their team spatially by nearest defenders so their kit color doesn't misassign them.
+    gk_hint_counts = {}
+    total_counts = {}
+    for frame_players in tracks["players"]:
+        for tid, info in frame_players.items():
+            total_counts[tid] = total_counts.get(tid, 0) + 1
+            if info.get("is_gk_hint"):
+                gk_hint_counts[tid] = gk_hint_counts.get(tid, 0) + 1
+    distinct_kit_ids = {
+        tid for tid, tot in total_counts.items()
+        if gk_hint_counts.get(tid, 0) >= max(2, int(tot * 0.30))
+    }
+    outfield_tracks = [
+        {tid: info for tid, info in frame_players.items() if tid not in distinct_kit_ids}
+        for frame_players in tracks["players"]
+    ]
 
     tracker.add_position_to_tracks(tracks)
 
-    # Keep original ball detections (before interpolation) for possession
-    raw_ball = list(tracks["ball"])
-    tracks["ball"] = tracker.interpolate_ball_positions(tracks["ball"])
+    # Clean ball outliers and interpolate only short occluded gaps
+    _, smoothed_ball = clean_ball_tracks(tracks["ball"], fps=fps, scene_cuts=scene_cuts)
+    tracks["ball"] = smoothed_ball
 
-    # Teams (fixed per track_id by majority vote)
+    # Teams (LAB torso GMM trained on outfield tracks, locked per track_id)
     assigner = TeamAssigner()
-    assigner.assign_team_color(frames, tracks["players"])
+    assigner.assign_team_color(frames, outfield_tracks)
     assigner.assign_teams_majority_vote(frames, tracks["players"])
 
-    # Tactical lines (DEF / MID / FWD)
-    add_tactical_lines(tracks, frame_w)
+    # Re-assign distinct-kit players (goalkeepers) to the team whose defenders they play beside
+    if distinct_kit_ids:
+        from collections import Counter
+        votes = {tid: Counter() for tid in distinct_kit_ids}
+        for frame_players in tracks["players"]:
+            outfield = [
+                (p["position"][0], p["position"][1], p["team"])
+                for pid, p in frame_players.items()
+                if pid not in distinct_kit_ids and p.get("team") in (1, 2)
+            ]
+            if len(outfield) < 2:
+                continue
+            for tid in distinct_kit_ids:
+                if tid in frame_players:
+                    gx, gy = frame_players[tid]["position"]
+                    nearest = sorted(outfield, key=lambda o: (o[0] - gx) ** 2 + (o[1] - gy) ** 2)[:3]
+                    for _, _, t in nearest:
+                        votes[tid][t] += 1
+        for tid, counter in votes.items():
+            if counter:
+                team = counter.most_common(1)[0][0]
+                color = tuple(int(c) for c in assigner.team_colors[team])
+                for frame_players in tracks["players"]:
+                    if tid in frame_players:
+                        frame_players[tid]["team"] = team
+                        frame_players[tid]["team_color"] = color
 
     # Possession & passes
-    assignments = compute_possession(tracks, raw_ball, fps)
-    pass_counts = compute_passes(tracks, raw_ball, fps)
+    assignments = compute_possession(tracks, smoothed_ball, fps, scene_cuts=scene_cuts)
+    pass_counts = compute_passes(tracks, smoothed_ball, fps, scene_cuts=scene_cuts)
     dt = 1.0 / fps
     sec = {1: 0.0, 2: 0.0}
     loose = 0.0
@@ -372,34 +410,33 @@ def main():
     for i, frame in enumerate(output_frames):
         s1, s2, lo = cum[i]
         total = s1 + s2
-        p1 = s1 / total * 100 if total > 0 else 0.0
-        p2 = s2 / total * 100 if total > 0 else 0.0
-        draw_tactical_lines(frame, tracks["players"][i])
+        if total > 0:
+            p1 = round(s1 / total * 100.0, 1)
+            p2 = round(100.0 - p1, 1)
+        else:
+            p1, p2 = 0.0, 0.0
         draw_scoreboard(frame, "TEAM 1", "TEAM 2", c1, c2, p1, p2, assignments[i], lo)
 
     save_video(output_frames, OUTPUT_PATH, fps)
     print("saved:", OUTPUT_PATH)
 
-    # Final report + CSVs
+    # Final report + CSV
     total = sec[1] + sec[2]
-    print("========== POSSESSION ==========")
-    for t in (1, 2):
-        pct = sec[t] / total * 100 if total > 0 else 0.0
-        print(f"Team {t}: {sec[t]:.2f}s ({pct:.1f}%) | Passes: {pass_counts[t]}")
+    print("========== MATCH STATS ==========")
+    if total > 0:
+        pct1 = round(sec[1] / total * 100.0, 1)
+        pct2 = round(100.0 - pct1, 1)
+    else:
+        pct1, pct2 = 0.0, 0.0
+    print(f"Team 1: {sec[1]:.2f}s ({pct1:.1f}%) | Passes: {pass_counts[1]}")
+    print(f"Team 2: {sec[2]:.2f}s ({pct2:.1f}%) | Passes: {pass_counts[2]}")
     print(f"Loose ball: {loose:.2f}s")
-    print("================================")
+    print("=================================")
 
     pd.DataFrame({"frame": range(len(assignments)), "team_in_possession": assignments}) \
         .to_csv(ROOT_DIR / "team_possession_log.csv", index=False)
-
-    rows = []
-    for i, players in enumerate(tracks["players"]):
-        for pid, p in players.items():
-            rows.append({"frame": i, "player_id": pid, "team": p.get("team"), "line": p.get("line")})
-    pd.DataFrame(rows).to_csv(ROOT_DIR / "player_tactical_lines.csv", index=False)
-    print("saved: team_possession_log.csv, player_tactical_lines.csv")
+    print("saved: team_possession_log.csv")
 
 
 if __name__ == "__main__":
     main()
- 

@@ -10,7 +10,7 @@ if not exist ".venv\Scripts\python.exe" (
 )
 
 :: A previous setup may have left an empty or incomplete .venv behind
-.venv\Scripts\python.exe -c "import fastapi, uvicorn, ultralytics, cv2, torch, torchvision, multipart, imageio_ffmpeg, lap, supervision, sklearn, pandas; assert hasattr(supervision, 'ByteTrack')" >nul 2>&1
+.venv\Scripts\python.exe -c "import fastapi, uvicorn, ultralytics, cv2, torch, torchvision, multipart, imageio_ffmpeg, lap, supervision, sklearn, pandas; assert hasattr(supervision, 'ByteTrack'); assert tuple(int(part) for part in sklearn.__version__.split('.')[:2]) >= (1, 1)" >nul 2>&1
 if errorlevel 1 (
     echo Installing backend dependencies. This can take several minutes on first run...
     .venv\Scripts\python.exe -m pip install --upgrade pip

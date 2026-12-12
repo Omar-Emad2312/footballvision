@@ -10,6 +10,6 @@ uvicorn[standard]>=0.29
 python-multipart>=0.0.9
 supervision>=0.22.0,<0.31
 lap
-scikit-learn
+scikit-learn>=1.1
 pandas
 imageio-ffmpeg

@@ -5,6 +5,9 @@ __pycache__/
 .venv/
 venv/
 web_app/backend/.venv/
+.env
+.DS_Store
+Thumbs.db
 
 # Videos, outputs & generated data
 *.mp4
@@ -15,6 +18,7 @@ web_app/backend/.venv/
 *.csv
 input_videos/
 output_videos/
+test_videos/
 web_app/backend/outputs/*
 !web_app/backend/outputs/.gitkeep
 
@@ -24,7 +28,10 @@ runs/
 stubs/
 
 # Unused / backup / draft files (kept locally, not pushed)
+backup-before-*/
 9C11D39F-52AC-4CE3-BCE0-E76D664C6E24.png
+pipeline/tactical_lines.py
+web_app/backend/tactical_lines.py
 web_app/backup-before-*/
 web_app/backend/backup-before-*/
 web_app/frontend/backup-before-*/

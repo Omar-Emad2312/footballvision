@@ -3,89 +3,99 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#111310" />
+  <meta name="theme-color" content="#101112" />
   <title>Football ML Video Analytics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="#top" aria-label="Football ML Video Analytics home">
-      <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
-        <rect x="3.5" y="5.5" width="21" height="17" rx="2" />
-        <path d="M14 6v16M14 10.5a3 3 0 1 0 0 6M3.5 10h3.2v8H3.5m21-8h-3.2v8h3.2" />
-        <circle cx="14" cy="14" r="1.2" />
+      <svg class="brand-mark" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <rect x="3.5" y="5.5" width="21" height="17" rx="2.5" />
+        <path d="M14 5.5v17M14 10.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7M3.5 9.5h3.5v9H3.5m21-9H21v9h3.5" />
+        <circle cx="14" cy="14" r="1.2" fill="currentColor" stroke="none" />
       </svg>
       <span>Football ML Video Analytics</span>
     </a>
     <div class="topbar-right">
-      <span class="workspace-label">Match analysis</span>
-      <div id="apiStatus" class="status status-wait" title="Backend status"><span class="status-dot"></span><span class="status-text">Checking service</span></div>
+      <span class="workspace-label">Match console</span>
+      <div id="apiStatus" class="status status-wait" title="Backend status">
+        <span class="status-dot"></span>
+        <span class="status-text">Checking service</span>
+      </div>
     </div>
   </header>
 
   <main id="top" class="container">
     <section class="intro" aria-labelledby="page-title">
       <div class="intro-copy">
-        <p class="eyebrow"><span class="eyebrow-line"></span> Video workspace <span class="eyebrow-index">01</span></p>
-        <h1 id="page-title">Match footage,<br /><span>made measurable.</span></h1>
-        <p class="intro-text">Upload match footage to track players, officials and the ball.</p>
+        <p class="eyebrow"><span class="eyebrow-line"></span>Match telemetry</p>
+        <h1 id="page-title">Match footage,<br /><span>measured on the pitch</span></h1>
+        <p class="intro-text">Track players, goalkeepers, referees and the ball from broadcast video with calibrated possession, pass counts and pitch heatmaps.</p>
       </div>
       <div class="pitch-art" aria-hidden="true">
-        <svg viewBox="0 0 344 204" fill="none">
-          <rect x="1" y="1" width="342" height="202" rx="4" />
-          <path d="M172 1v202M1 50h46v104H1m342-104h-46v104h46M47 77h32v50H47m250-50h-32v50h32" />
-          <circle cx="172" cy="102" r="31" /><circle cx="172" cy="102" r="2" class="pitch-dot" />
-          <circle cx="66" cy="94" r="3" class="track-dot track-one" />
-          <circle cx="236" cy="68" r="3" class="track-dot track-two" />
-          <circle cx="267" cy="132" r="3" class="track-dot track-three" />
-          <path class="track-path" d="M66 94c42 18 73-34 112 8 20 21 29-24 58-34m-58 34c39 5 56 28 89 30" />
+        <svg viewBox="0 0 360 212" fill="none">
+          <rect x="1" y="1" width="358" height="210" rx="6" />
+          <path d="M180 1v210M1 48h52v116H1m358-116h-52v116h52M1 78h22v56H1m358-56h-22v56h22" />
+          <circle cx="180" cy="106" r="32" />
+          <circle cx="180" cy="106" r="2" class="pitch-dot" />
+          <circle cx="72" cy="96" r="3.5" class="track-dot" />
+          <circle cx="244" cy="70" r="3.5" class="track-dot" />
+          <circle cx="278" cy="138" r="3.5" class="track-dot" />
+          <path class="track-path" d="M72 96c44 18 76-34 116 8 20 20 30-24 56-34m-56 34c40 6 58 28 90 34" />
         </svg>
-        <span class="pitch-caption">TRACKING FIELD / 105 × 68 M</span>
+        <span class="pitch-caption">Calibrated pitch · 120 × 70 m</span>
       </div>
     </section>
 
     <section class="card upload-card" aria-label="Upload match footage">
       <div class="section-heading">
         <div>
-          <p class="section-kicker">New analysis</p>
-          <h2>Choose your footage</h2>
+          <p class="section-kicker">Source footage</p>
+          <h2>Select a match clip</h2>
         </div>
-        <span class="format-note">Video files · up to 2 GB</span>
+        <span class="format-note">MP4, MOV, AVI, MKV · up to 2 GB</span>
       </div>
 
       <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Choose a match clip or drop a video file here">
         <span class="upload-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5" /></svg>
         </span>
-        <p class="dz-title">Drop a match clip here</p>
-        <p class="dz-sub">or <span>browse a video file</span> on your device</p>
+        <p class="dz-title">Drop match footage here</p>
+        <p class="dz-sub">or <span>browse a video file</span> on this machine</p>
         <input id="fileInput" type="file" accept="video/*" hidden />
       </div>
 
       <div id="previewWrap" class="preview hidden">
-        <p class="label">Selected footage <span id="fileMeta" class="muted"></span></p>
+        <p class="label">Selected clip <span id="fileMeta" class="muted"></span></p>
         <video id="previewVideo" controls playsinline></video>
       </div>
 
       <div class="controls">
-        <label for="strideSelect">Processing detail
+        <label for="strideSelect">Frame sampling
           <select id="strideSelect">
-            <option value="1" selected>High · full frame rate</option>
-            <option value="2">Balanced · half frame rate</option>
-            <option value="3">Quick · fewer frames</option>
+            <option value="1" selected>Full frame rate · highest precision</option>
+            <option value="2">Half frame rate · balanced</option>
+            <option value="3">Every third frame · fastest</option>
           </select>
         </label>
-        <button id="analyzeBtn" class="btn btn-primary" disabled>Analyze footage <span aria-hidden="true">→</span></button>
+        <button id="analyzeBtn" class="btn btn-primary" disabled>
+          Analyze clip
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h12m0 0-4.5-4.5M16 10l-4.5 4.5" /></svg>
+        </button>
       </div>
 
       <div class="team-settings">
         <div class="team-settings-copy">
-          <p class="section-kicker">Tracking colors</p>
-          <p class="team-note">Teams are grouped by kit color; these swatches set their overlay colors</p>
+          <p class="section-kicker">Overlay palette</p>
+          <p class="team-note">Players are grouped automatically by kit color; these swatches set their ring colors</p>
         </div>
         <div class="team-swatches">
-          <label class="team-choice" for="team1Color"><span>Team 1</span><input id="team1Color" type="color" value="#d7665c" aria-label="Team 1 overlay color" /></label>
-          <label class="team-choice" for="team2Color"><span>Team 2</span><input id="team2Color" type="color" value="#9a80d9" aria-label="Team 2 overlay color" /></label>
+          <label class="team-choice" for="team1Color"><span>Team 1</span><input id="team1Color" type="color" value="#d96b62" aria-label="Team 1 overlay color" /></label>
+          <label class="team-choice" for="team2Color"><span>Team 2</span><input id="team2Color" type="color" value="#8f86df" aria-label="Team 2 overlay color" /></label>
         </div>
       </div>
 
@@ -103,89 +113,109 @@
     <section id="results" class="results hidden" aria-label="Analysis results">
       <div class="card result-video-card">
         <div class="section-heading result-heading">
-          <div><p class="section-kicker">Processed clip</p><h2>Annotated footage</h2></div>
-          <button id="downloadBtn" class="btn btn-secondary"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3v9m0 0 3-3m-3 3L7 9m-3 5v2a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2" /></svg> Download MP4</button>
+          <div>
+            <p class="section-kicker">Annotated playback</p>
+            <h2>Tracked match footage</h2>
+          </div>
+          <button id="downloadBtn" class="btn btn-secondary">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3v9m0 0 3-3m-3 3L7 9m-3 5v2a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2" /></svg>
+            Download MP4
+          </button>
         </div>
         <video id="resultVideo" controls playsinline></video>
       </div>
 
       <div class="card breakdown-card">
-        <div class="section-heading breakdown-heading"><div><p class="section-kicker">What we found</p><h2>Detection summary</h2></div></div>
-        <p class="muted small breakdown-note">Peak visible count and unique tracked IDs</p>
+        <div class="section-heading breakdown-heading">
+          <div>
+            <p class="section-kicker">Match summary</p>
+            <h2>Tracking and control</h2>
+          </div>
+        </div>
+        <p class="muted small breakdown-note">Peak visible count per frame and confirmed track totals</p>
         <div id="classCards" class="grid"></div>
-        <section id="heatmapsPanel" class="heatmaps-card hidden" aria-labelledby="heatmapsTitle">
-          <div class="possession-heading">
-            <div><p class="section-kicker">Playback-synced</p><h3 id="heatmapsTitle">Player activity</h3></div>
-          <span class="estimate-tag">Player tracking · image space</span>
+
+        <section class="subcard possession-card" aria-labelledby="possessionTitle">
+          <div class="subcard-heading">
+            <div><p class="section-kicker">Ball control</p><h3 id="possessionTitle">Estimated possession</h3></div>
+            <span class="estimate-tag">Calibrated</span>
           </div>
-          <div class="heatmap-tools">
-            <span id="heatmapRange" class="heatmap-range">Waiting for video playback</span>
-            <label class="heatmap-window-control" for="heatmapWindow">Window
-              <select id="heatmapWindow" aria-label="Heatmap time window">
-                <option value="15">15 sec</option>
-                <option value="30" selected>30 sec</option>
-                <option value="60">60 sec</option>
-              </select>
-            </label>
-          </div>
-          <div class="heatmap-grid">
-            <figure class="heatmap-figure">
-              <figcaption><i class="team-dot team1-dot"></i><span>Team 1</span><small id="team1HeatmapCount"></small></figcaption>
-              <canvas id="team1Heatmap" width="480" height="270" role="img" aria-label="Team 1 player activity during the selected time window"></canvas>
-            </figure>
-            <figure class="heatmap-figure">
-              <figcaption><i class="team-dot team2-dot"></i><span>Team 2</span><small id="team2HeatmapCount"></small></figcaption>
-              <canvas id="team2Heatmap" width="480" height="270" role="img" aria-label="Team 2 player activity during the selected time window"></canvas>
-            </figure>
-          </div>
-          <div class="heatmap-legend" aria-label="Heat intensity scale"><span>Fewer observations</span><i aria-hidden="true"></i><span>More observations</span></div>
-          <p id="heatmapsNote" class="possession-note">Source: optical player tracking. One tracked position per player per second estimates time present, including off-ball movement. Touch maps need pass/touch event data; ball-territory maps need ball coordinates. These maps use screen coordinates, not a calibrated pitch, so camera pans or zooms can shift the pattern.</p>
-        </section>
-        <section class="possession-card" aria-labelledby="possessionTitle">
-          <div class="possession-heading"><div><p class="section-kicker">Ball control</p><h3 id="possessionTitle">Estimated possession</h3></div><span class="estimate-tag">Estimate</span></div>
-          <div class="possession-values">
+          <div class="split-values">
             <div><span class="team-dot team1-dot"></span><span>Team 1</span><strong id="team1Possession">—</strong></div>
             <div><span class="team-dot team2-dot"></span><span>Team 2</span><strong id="team2Possession">—</strong></div>
           </div>
-          <div class="possession-bar" aria-label="Estimated possession split"><span id="team1PossessionBar"></span><span id="team2PossessionBar"></span></div>
-          <p id="possessionNote" class="possession-note">Estimated from detected ball and tracked player positions</p>
+          <div class="split-bar" aria-label="Estimated possession split"><span id="team1PossessionBar"></span><span id="team2PossessionBar"></span></div>
+          <p id="possessionNote" class="subcard-note">Estimated from pitch-calibrated ball and player positions</p>
         </section>
-        <section class="passes-card" aria-labelledby="passesTitle">
-          <div class="possession-heading"><div><p class="section-kicker">Ball distribution</p><h3 id="passesTitle">Team passes</h3></div><span class="estimate-tag">Estimate</span></div>
-          <div class="possession-values">
+
+        <section class="subcard passes-card" aria-labelledby="passesTitle">
+          <div class="subcard-heading">
+            <div><p class="section-kicker">Ball distribution</p><h3 id="passesTitle">Completed passes</h3></div>
+            <span class="estimate-tag">By team</span>
+          </div>
+          <div class="split-values">
             <div><span class="team-dot team1-dot"></span><span>Team 1</span><strong id="team1Passes">—</strong></div>
             <div><span class="team-dot team2-dot"></span><span>Team 2</span><strong id="team2Passes">—</strong></div>
           </div>
-          <div class="possession-bar" aria-label="Team passes split"><span id="team1PassesBar"></span><span id="team2PassesBar"></span></div>
-          <p id="passesNote" class="possession-note">Estimated from ball-to-player control transfers between teammates</p>
+          <div class="split-bar" aria-label="Team passes split"><span id="team1PassesBar"></span><span id="team2PassesBar"></span></div>
+          <p id="passesNote" class="subcard-note">Counted from confirmed ball transfers between teammates</p>
         </section>
-        <section class="tactics-card" aria-labelledby="tacticsTitle">
-          <div class="possession-heading">
-            <div><p class="section-kicker">Team shape</p><h3 id="tacticsTitle">Positions by pitch third</h3></div>
-            <span class="estimate-tag">Image-space estimate</span>
-          </div>
-          <div class="tactical-grid">
-            <span class="tactical-axis"></span><span>Defense</span><span>Midfield</span><span>Forward</span>
-            <span class="tactical-team"><i class="team-dot team1-dot"></i>Team 1</span>
-            <strong id="team1Defense">—</strong><strong id="team1Midfield">—</strong><strong id="team1Forward">—</strong>
-            <span class="tactical-team"><i class="team-dot team2-dot"></i>Team 2</span>
-            <strong id="team2Defense">—</strong><strong id="team2Midfield">—</strong><strong id="team2Forward">—</strong>
-          </div>
-          <p id="tacticsNote" class="possession-note">Estimated from tracked player positions and team direction.</p>
-        </section>
-        <div class="meta-heading">Processing details</div>
+
+        <div class="meta-heading">Processing telemetry</div>
         <div class="meta">
           <div class="stat"><span class="stat-label">Processing speed</span><span id="statFps" class="stat-value">–</span></div>
           <div class="stat"><span class="stat-label">Frames analyzed</span><span id="statFrames" class="stat-value">–</span></div>
-          <div class="stat"><span class="stat-label">Video resolution</span><span id="statRes" class="stat-value">–</span></div>
+          <div class="stat"><span class="stat-label">Output resolution</span><span id="statRes" class="stat-value">–</span></div>
           <div class="stat"><span class="stat-label">Elapsed time</span><span id="statTime" class="stat-value">–</span></div>
         </div>
       </div>
+
+      <section id="heatmapsPanel" class="card heatmaps-card hidden" aria-labelledby="heatmapsTitle">
+        <div class="section-heading heatmap-header">
+          <div>
+            <p class="section-kicker">Pitch occupancy</p>
+            <h2 id="heatmapsTitle">Team activity heatmaps</h2>
+          </div>
+          <div class="heatmap-tools">
+            <span id="heatmapCoordTag" class="estimate-tag">Screen space</span>
+            <span id="heatmapRange" class="heatmap-range">Waiting for playback</span>
+            <label class="heatmap-window-control" for="heatmapWindow">
+              <span>Window</span>
+              <select id="heatmapWindow" aria-label="Heatmap time window">
+                <option value="0" selected>Full clip</option>
+                <option value="15">Last 15 sec</option>
+                <option value="30">Last 30 sec</option>
+                <option value="60">Last 60 sec</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="heatmap-grid">
+          <figure class="heatmap-figure">
+            <figcaption><i class="team-dot team1-dot"></i><span>Team 1</span><small id="team1HeatmapCount"></small></figcaption>
+            <canvas id="team1Heatmap" width="600" height="350" role="img" aria-label="Team 1 pitch activity heatmap"></canvas>
+          </figure>
+          <figure class="heatmap-figure">
+            <figcaption><i class="team-dot team2-dot"></i><span>Team 2</span><small id="team2HeatmapCount"></small></figcaption>
+            <canvas id="team2Heatmap" width="600" height="350" role="img" aria-label="Team 2 pitch activity heatmap"></canvas>
+          </figure>
+        </div>
+        <div class="heatmap-footer">
+          <p id="heatmapsNote" class="subcard-note">Player positions recorded once per second on wide pitch shots.</p>
+          <div class="heatmap-legend" aria-label="Heat intensity scale">
+            <span>Low density</span>
+            <i aria-hidden="true"></i>
+            <span>High density</span>
+          </div>
+        </div>
+      </section>
     </section>
   </main>
 
-  <footer class="footer"><span>Football ML Video Analytics</span><span>YOLO · FastAPI</span></footer>
-  <!-- UI direction adapted from unslop by Damir Sokolovsky, CC BY 4.0: https://github.com/heydamir/unslop -->
+  <footer class="footer">
+    <span>Football ML Video Analytics</span>
+    <span>YOLO · ByteTrack · FastAPI · unslop by @heydamir</span>
+  </footer>
   <script src="app.js"></script>
 </body>
 </html>

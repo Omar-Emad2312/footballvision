@@ -24,11 +24,7 @@ const el = {
   team2Heatmap: $("team2Heatmap"), team1HeatmapCount: $("team1HeatmapCount"),
   team2HeatmapCount: $("team2HeatmapCount"), heatmapsNote: $("heatmapsNote"),
   heatmapRange: $("heatmapRange"), heatmapWindow: $("heatmapWindow"),
-  tacticsNote: $("tacticsNote"),
-  tacticValues: {
-    team1: [$("team1Defense"), $("team1Midfield"), $("team1Forward")],
-    team2: [$("team2Defense"), $("team2Midfield"), $("team2Forward")],
-  },
+  heatmapCoordTag: $("heatmapCoordTag"),
   statFps: $("statFps"), statFrames: $("statFrames"), statRes: $("statRes"), statTime: $("statTime"),
 };
 
@@ -168,7 +164,15 @@ function renderResults(d) {
     const l = document.createElement("span"); l.className = "stat-label"; l.textContent = name;
     const v = document.createElement("span"); v.className = "stat-value"; v.textContent = count;
     const s = document.createElement("span"); s.className = "stat-sub";
-    s.textContent = `${(d.unique_tracks || {})[name] ?? 0} unique IDs`;
+    if (name.toLowerCase() === "ball") {
+      const rate = (d.detection_rate_percent || {})[name];
+      const frames = (d.frames_with_detection || {})[name] ?? 0;
+      s.textContent = rate != null ? `seen in ${Number(rate).toFixed(0)}% of frames` : `${frames} frames`;
+    } else {
+      const uniq = (d.unique_tracks || {})[name] ?? 0;
+      const avg = (d.avg_counts || {})[name];
+      s.textContent = avg != null ? `${uniq} unique IDs · avg ${avg}/frame` : `${uniq} unique IDs`;
+    }
     card.append(l, v, s);
     el.classCards.appendChild(card);
   });
@@ -179,31 +183,9 @@ function renderResults(d) {
   el.statTime.textContent = d.processing_seconds != null ? `${d.processing_seconds}s` : "–";
   renderPossession(d.possession, d.team_assignment);
   renderPasses(d.passes, d.team_assignment);
-  renderTactics(d.tactics);
   renderHeatmaps(d.heatmaps);
   el.results.classList.remove("hidden");
   el.results.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
-function renderTactics(tactics) {
-  const zones = ["def", "mid", "fwd"];
-  if (!tactics?.available) {
-    el.tacticsNote.textContent = "No team-assigned player positions were available for this clip.";
-    for (const team of ["team1", "team2"]) {
-      for (const value of el.tacticValues[team]) value.textContent = "—";
-    }
-    return;
-  }
-  for (const team of ["team1", "team2"]) {
-    const summary = tactics[team] || {};
-    zones.forEach((zone, index) => {
-      const amount = summary[zone];
-      el.tacticValues[team][index].textContent =
-        amount == null ? "—" : `${Number(amount).toFixed(0)}%`;
-    });
-  }
-  el.tacticsNote.textContent =
-    "Share of each team's tracked player observations in image-space thirds; not a calibrated field map.";
 }
 
 function renderHeatmaps(heatmaps) {
@@ -227,6 +209,7 @@ function renderHeatmaps(heatmaps) {
     heatmapState = {
       duration: Number(heatmaps.duration_seconds) || 1,
       slots: Number(heatmaps.max_players_per_team) || 24,
+      pitchCalibrated: Boolean(heatmaps.pitch_calibrated),
       team1: heatmaps.team1 ? decodeHeatmapBytes(heatmaps.team1) : null,
       team2: heatmaps.team2 ? decodeHeatmapBytes(heatmaps.team2) : null,
     };
@@ -234,9 +217,9 @@ function renderHeatmaps(heatmaps) {
     if ([heatmapState.team1, heatmapState.team2].some((bytes) => bytes && bytes.length !== expectedBytes)) {
       throw new Error("Invalid heatmap data length");
     }
-    const frameWidth = Math.max(1, Number(heatmaps.frame_width) || 16);
-    const frameHeight = Math.max(1, Number(heatmaps.frame_height) || 9);
-    const scale = Math.min(1, 480 / frameWidth, 360 / frameHeight);
+    const frameWidth = heatmapState.pitchCalibrated ? 1200 : Math.max(1, Number(heatmaps.frame_width) || 16);
+    const frameHeight = heatmapState.pitchCalibrated ? 700 : Math.max(1, Number(heatmaps.frame_height) || 9);
+    const scale = Math.min(1, 720 / frameWidth, 420 / frameHeight);
     for (const canvas of [el.team1Heatmap, el.team2Heatmap]) {
       canvas.width = Math.max(1, Math.round(frameWidth * scale));
       canvas.height = Math.max(1, Math.round(frameHeight * scale));
@@ -250,8 +233,14 @@ function renderHeatmaps(heatmaps) {
     return;
   }
 
-  el.heatmapsNote.textContent =
-    "Source: optical player tracking. One tracked position per player per second estimates time present, including off-ball movement. Touch maps need pass/touch event data; ball-territory maps need ball coordinates. These maps use screen coordinates, not a calibrated pitch, so camera pans or zooms can shift the pattern.";
+  if (el.heatmapCoordTag) {
+    el.heatmapCoordTag.textContent = heatmapState.pitchCalibrated
+      ? "Pitch calibrated · 120×70 m"
+      : "Screen space";
+  }
+  el.heatmapsNote.textContent = heatmapState.pitchCalibrated
+    ? "Homography-calibrated player positions mapped onto a standard 120×70 m pitch. Camera pans and zooms are compensated automatically."
+    : "Screen-space player positions (pitch calibration was unavailable for this clip).";
   el.heatmapsPanel.classList.remove("hidden");
   lastHeatmapKey = null;
   scheduleHeatmapRender(true);
@@ -286,10 +275,13 @@ function decodeHeatmapBytes(encoded) {
 function scheduleHeatmapRender(force = false) {
   if (!heatmapState) return;
   const now = performance.now();
-  const windowSize = Math.max(1, Number(el.heatmapWindow.value) || 30);
+  const windowValue = Number(el.heatmapWindow.value);
+  const fullClip = !Number.isFinite(windowValue) || windowValue <= 0;
   const playhead = Math.max(0, Number(el.resultVideo.currentTime) || 0);
   const key = [
-    Math.floor(playhead), windowSize, el.team1Color.value, el.team2Color.value,
+    fullClip ? "full" : Math.floor(playhead),
+    fullClip ? 0 : windowValue,
+    el.team1Color.value, el.team2Color.value,
     el.resultVideo.paused,
   ].join("|");
   if (!force && key === lastHeatmapKey) return;
@@ -297,34 +289,111 @@ function scheduleHeatmapRender(force = false) {
   lastHeatmapDraw = now;
   lastHeatmapKey = key;
 
-  const end = Math.min(heatmapState.duration - 1, Math.floor(playhead));
-  const start = Math.max(0, end - windowSize + 1);
+  const end = fullClip
+    ? heatmapState.duration - 1
+    : Math.min(heatmapState.duration - 1, Math.floor(playhead));
+  const start = fullClip ? 0 : Math.max(0, end - windowValue + 1);
   const windowLength = end - start + 1;
 
   const team1Count = paintDynamicHeatmap(
-    el.team1Heatmap, heatmapState.team1, start, end, windowLength
+    el.team1Heatmap, heatmapState.team1, start, end, windowLength, fullClip
   );
   const team2Count = paintDynamicHeatmap(
-    el.team2Heatmap, heatmapState.team2, start, end, windowLength
+    el.team2Heatmap, heatmapState.team2, start, end, windowLength, fullClip
   );
-  el.team1HeatmapCount.textContent = team1Count + " tracked samples";
-  el.team2HeatmapCount.textContent = team2Count + " tracked samples";
-  el.heatmapRange.textContent =
-    (el.resultVideo.paused ? "Paused" : "Playing") + " · " +
-    formatMatchTime(playhead) + " · previous " + windowLength + " sec";
+  el.team1HeatmapCount.textContent = team1Count + " positions";
+  el.team2HeatmapCount.textContent = team2Count + " positions";
+  el.heatmapRange.textContent = fullClip
+    ? `Full clip · 00:00 – ${formatMatchTime(heatmapState.duration)}`
+    : `${el.resultVideo.paused ? "Paused" : "Playing"} · ${formatMatchTime(playhead)} · last ${windowLength}s`;
 }
 
-function paintDynamicHeatmap(canvas, data, startSecond, endSecond, windowLength) {
+function drawPitchBackground(context, width, height, padX, padY) {
+  const pw = width - padX * 2;
+  const ph = height - padY * 2;
+  context.fillStyle = "#162618";
+  context.fillRect(0, 0, width, height);
+
+  // Mowed turf stripes
+  const stripes = 12;
+  const sw = pw / stripes;
+  for (let i = 0; i < stripes; i++) {
+    context.fillStyle = i % 2 === 0 ? "#1b311e" : "#172a1a";
+    context.fillRect(padX + i * sw, padY, sw + 0.5, ph);
+  }
+}
+
+function drawPitchMarkings(context, width, height, padX, padY) {
+  const pw = width - padX * 2;
+  const ph = height - padY * 2;
+  const sx = pw / 120;
+  const sy = ph / 70;
+  const x = (m) => padX + m * sx;
+  const y = (m) => padY + m * sy;
+
+  context.save();
+  context.strokeStyle = "rgba(242, 248, 238, 0.55)";
+  context.fillStyle = "rgba(242, 248, 238, 0.65)";
+  context.lineWidth = Math.max(1, Math.min(width, height) * 0.0045);
+
+  // Outer pitch boundary & halfway line
+  context.strokeRect(x(0), y(0), pw, ph);
+  context.beginPath(); context.moveTo(x(60), y(0)); context.lineTo(x(60), y(70)); context.stroke();
+
+  // Centre circle & spot (radius 9.15 m)
+  context.beginPath();
+  context.ellipse(x(60), y(35), 9.15 * sx, 9.15 * sy, 0, 0, Math.PI * 2);
+  context.stroke();
+  context.beginPath(); context.arc(x(60), y(35), 2.2, 0, Math.PI * 2); context.fill();
+
+  // Penalty boxes (20.15 m x 41 m) & 6-yard goal boxes (5.5 m x 18.32 m)
+  const pbTop = (70 - 41) / 2;
+  const gbTop = (70 - 18.32) / 2;
+  context.strokeRect(x(0), y(pbTop), 20.15 * sx, 41 * sy);
+  context.strokeRect(x(120 - 20.15), y(pbTop), 20.15 * sx, 41 * sy);
+  context.strokeRect(x(0), y(gbTop), 5.5 * sx, 18.32 * sy);
+  context.strokeRect(x(120 - 5.5), y(gbTop), 5.5 * sx, 18.32 * sy);
+
+  // Penalty spots (11 m) & penalty arcs
+  context.beginPath(); context.arc(x(11), y(35), 2, 0, Math.PI * 2); context.fill();
+  context.beginPath(); context.arc(x(109), y(35), 2, 0, Math.PI * 2); context.fill();
+  context.beginPath();
+  context.ellipse(x(11), y(35), 9.15 * sx, 9.15 * sy, 0, -0.68, 0.68);
+  context.stroke();
+  context.beginPath();
+  context.ellipse(x(109), y(35), 9.15 * sx, 9.15 * sy, 0, Math.PI - 0.68, Math.PI + 0.68);
+  context.stroke();
+
+  // Goals (7.32 m wide)
+  const goalTop = (70 - 7.32) / 2;
+  const goalDepth = Math.max(3, padX * 0.55);
+  context.strokeRect(x(0) - goalDepth, y(goalTop), goalDepth, 7.32 * sy);
+  context.strokeRect(x(120), y(goalTop), goalDepth, 7.32 * sy);
+  context.restore();
+}
+
+function paintDynamicHeatmap(canvas, data, startSecond, endSecond, windowLength, fullClip = false) {
   const context = canvas.getContext("2d");
   if (!context) return 0;
   const width = canvas.width;
   const height = canvas.height;
+  const calibrated = Boolean(heatmapState?.pitchCalibrated);
+  const padX = calibrated ? Math.round(width * 0.035) : 0;
+  const padY = calibrated ? Math.round(height * 0.05) : 0;
+  const pw = width - padX * 2;
+  const ph = height - padY * 2;
+
   context.clearRect(0, 0, width, height);
-  context.fillStyle = "#192219";
-  context.fillRect(0, 0, width, height);
+  if (calibrated) {
+    drawPitchBackground(context, width, height, padX, padY);
+  } else {
+    context.fillStyle = "#172719";
+    context.fillRect(0, 0, width, height);
+  }
 
   if (!data) {
-    context.fillStyle = "rgba(220, 226, 210, .48)";
+    if (calibrated) drawPitchMarkings(context, width, height, padX, padY);
+    context.fillStyle = "rgba(220, 226, 210, .55)";
     context.font = "11px sans-serif";
     context.textAlign = "center";
     context.fillText("No team positions", width / 2, height / 2);
@@ -342,29 +411,30 @@ function paintDynamicHeatmap(canvas, data, startSecond, endSecond, windowLength)
   densityContext.clearRect(0, 0, width, height);
   densityContext.fillStyle = "#000";
   densityContext.fillRect(0, 0, width, height);
-  const radius = Math.max(14, Math.min(width, height) * 0.13);
+
+  const radius = Math.max(16, Math.min(pw, ph) * 0.145);
   let count = 0;
 
   densityContext.globalCompositeOperation = "lighter";
   for (let second = startSecond; second <= endSecond; second++) {
     const age = endSecond - second;
-    const freshness = Math.max(0.22, 1 - 0.72 * age / Math.max(windowLength, 1));
+    const freshness = fullClip ? 1.0 : Math.max(0.28, 1 - 0.65 * age / Math.max(windowLength, 1));
     const baseOffset = second * heatmapState.slots * 2;
     for (let slot = 0; slot < heatmapState.slots; slot++) {
       const offset = baseOffset + slot * 2;
       const xByte = data[offset];
       const yByte = data[offset + 1];
       if (xByte === 255 || yByte === 255) continue;
-      const x = xByte / 254 * (width - 1);
-      const y = yByte / 254 * (height - 1);
-      const glow = densityContext.createRadialGradient(x, y, 0, x, y, radius);
-      glow.addColorStop(0, "rgba(255,255,255,.74)");
-      glow.addColorStop(0.36, "rgba(255,255,255,.27)");
+      const px = padX + (xByte / 254) * (pw - 1);
+      const py = padY + (yByte / 254) * (ph - 1);
+      const glow = densityContext.createRadialGradient(px, py, 0, px, py, radius);
+      glow.addColorStop(0, "rgba(255,255,255,0.85)");
+      glow.addColorStop(0.42, "rgba(255,255,255,0.34)");
       glow.addColorStop(1, "rgba(255,255,255,0)");
-      densityContext.globalAlpha = 0.16 * freshness;
+      densityContext.globalAlpha = (fullClip ? 0.14 : 0.22) * freshness;
       densityContext.fillStyle = glow;
       densityContext.beginPath();
-      densityContext.arc(x, y, radius, 0, Math.PI * 2);
+      densityContext.arc(px, py, radius, 0, Math.PI * 2);
       densityContext.fill();
       count++;
     }
@@ -373,40 +443,53 @@ function paintDynamicHeatmap(canvas, data, startSecond, endSecond, windowLength)
   densityContext.globalCompositeOperation = "source-over";
   densityContext.globalAlpha = 1;
   const density = densityContext.getImageData(0, 0, width, height);
-  const output = context.createImageData(width, height);
-  const palette = [
-    [0.00, [37, 79, 102]],
-    [0.25, [44, 154, 125]],
-    [0.50, [205, 198, 63]],
-    [0.75, [241, 129, 42]],
-    [1.00, [221, 48, 54]],
-  ];
-  for (let pixel = 0; pixel < density.data.length; pixel += 4) {
-    const intensity = Math.min(1, density.data[pixel] / 150);
-    let red = 25, green = 34, blue = 24;
-    if (intensity > 0.015) {
-      let upper = palette.findIndex((stop) => stop[0] >= intensity);
-      if (upper < 1) upper = 1;
-      const lowStop = palette[upper - 1];
-      const highStop = palette[upper];
-      const blend = (intensity - lowStop[0]) / (highStop[0] - lowStop[0]);
-      red = Math.round(lowStop[1][0] + (highStop[1][0] - lowStop[1][0]) * blend);
-      green = Math.round(lowStop[1][1] + (highStop[1][1] - lowStop[1][1]) * blend);
-      blue = Math.round(lowStop[1][2] + (highStop[1][2] - lowStop[1][2]) * blend);
-    }
-    output.data[pixel] = red;
-    output.data[pixel + 1] = green;
-    output.data[pixel + 2] = blue;
-    output.data[pixel + 3] = 255;
+  // Adaptive normalization using the 98th-percentile-like peak so sparse & dense clips both pop!
+  let maxVal = 0;
+  for (let i = 0; i < density.data.length; i += 4) {
+    if (density.data[i] > maxVal) maxVal = density.data[i];
   }
-  context.putImageData(output, 0, 0);
-  context.strokeStyle = "rgba(235, 240, 225, .12)";
-  context.lineWidth = 1;
-  for (let divider = 1; divider < 4; divider++) {
-    const x = Math.round(width * divider / 4);
-    const y = Math.round(height * divider / 4);
-    context.beginPath(); context.moveTo(x, 0); context.lineTo(x, height); context.stroke();
-    context.beginPath(); context.moveTo(0, y); context.lineTo(width, y); context.stroke();
+  const norm = Math.max(45, maxVal * 0.92);
+
+  const heatCanvas = document.createElement("canvas");
+  heatCanvas.width = width;
+  heatCanvas.height = height;
+  const heatCtx = heatCanvas.getContext("2d");
+  const heatImg = heatCtx.createImageData(width, height);
+  const palette = [
+    [0.00, [34, 148, 128]],
+    [0.32, [145, 212, 68]],
+    [0.60, [248, 196, 44]],
+    [0.82, [242, 102, 34]],
+    [1.00, [218, 30, 48]],
+  ];
+  for (let p = 0; p < density.data.length; p += 4) {
+    const raw = density.data[p];
+    if (raw < 4) continue;
+    const t = Math.min(1, raw / norm);
+    let upper = palette.findIndex((stop) => stop[0] >= t);
+    if (upper < 1) upper = 1;
+    const low = palette[upper - 1];
+    const high = palette[upper];
+    const blend = (t - low[0]) / Math.max(1e-6, high[0] - low[0]);
+    heatImg.data[p] = Math.round(low[1][0] + (high[1][0] - low[1][0]) * blend);
+    heatImg.data[p + 1] = Math.round(low[1][1] + (high[1][1] - low[1][1]) * blend);
+    heatImg.data[p + 2] = Math.round(low[1][2] + (high[1][2] - low[1][2]) * blend);
+    heatImg.data[p + 3] = Math.round(Math.min(220, Math.pow(t, 0.72) * 215));
+  }
+  heatCtx.putImageData(heatImg, 0, 0);
+  context.drawImage(heatCanvas, 0, 0);
+
+  if (calibrated) {
+    drawPitchMarkings(context, width, height, padX, padY);
+  } else {
+    context.strokeStyle = "rgba(235, 240, 225, .14)";
+    context.lineWidth = 1;
+    for (let divider = 1; divider < 4; divider++) {
+      const gx = Math.round(width * divider / 4);
+      const gy = Math.round(height * divider / 4);
+      context.beginPath(); context.moveTo(gx, 0); context.lineTo(gx, height); context.stroke();
+      context.beginPath(); context.moveTo(0, gy); context.lineTo(width, gy); context.stroke();
+    }
   }
   return count;
 }
@@ -449,8 +532,11 @@ function renderPossession(possession, assignment) {
   el.team2PossessionBar.style.width = `${second}%`;
   const coverage = Number(possession.coverage_percent);
   const coverageText = Number.isFinite(coverage) ? ` (${coverage.toFixed(1)}% of the clip)` : "";
+  const timeText = (possession.team1_seconds != null && possession.team2_seconds != null)
+    ? ` · Team 1: ${Number(possession.team1_seconds).toFixed(1)}s, Team 2: ${Number(possession.team2_seconds).toFixed(1)}s`
+    : "";
   el.possessionNote.textContent =
-    `Share of estimated control across ${Number(possession.observed_frames).toLocaleString()} assigned frames${coverageText}. Brief loose-ball holds are included; longer gaps can remain unassigned.`;
+    `Share of estimated control across ${Number(possession.observed_frames).toLocaleString()} assigned frames${coverageText}${timeText}.`;
 }
 
 function renderPasses(passes, assignment) {
@@ -475,8 +561,8 @@ function renderPasses(passes, assignment) {
   el.team2Passes.textContent = team2.toLocaleString();
 
   if (total > 0) {
-    const team1Share = (team1 / total) * 100;
-    const team2Share = (team2 / total) * 100;
+    const team1Share = passes.team1_percent != null ? Number(passes.team1_percent) : (team1 / total) * 100;
+    const team2Share = passes.team2_percent != null ? Number(passes.team2_percent) : (team2 / total) * 100;
     el.team1PassesBar.style.width = `${team1Share}%`;
     el.team2PassesBar.style.width = `${team2Share}%`;
     el.passesNote.textContent =
